@@ -84,6 +84,10 @@ jobs:
           RABBITMQ_PASSWORD: guest
         run: mvn -B verify
 
+      # catalog 是独立工程（不在根 pom 的模块里），单独构建验证，避免两套代码各自漂移
+      - name: 构建 catalog 服务
+        run: mvn -B -f catalog-service/pom.xml -DskipTests package
+
       - name: 上传测试报告
         if: always()
         uses: actions/upload-artifact@v4

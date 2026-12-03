@@ -1,7 +1,19 @@
 # 引入 Spring Cloud 实施计划
 
 > 结论先行：**建议做「最小可信微服务」（Nacos + OpenFeign + 可选 Gateway），不建议全量微服务化。**
-> 理由在第 6 节。这份文档只做规划，不改任何代码。
+> 理由在第 6 节。
+
+## 0. 执行状态（滚动更新）
+
+| 阶段 | 状态 | 结果 |
+|---|---|---|
+| P0 版本验证 | ✅ 完成 | Boot 3.5.14 + Cloud 2025.0.3 + Alibaba 2025.0.0.0 + Nacos 3.3.0 组合可用 |
+| P1 注册 | ✅ 完成 | 单体注册为 `chengtan-ticket`，业务代码零改动 |
+| P2 抽 catalog | ✅ 完成 | `catalog-service` 独立服务（8082）承载场馆/场次只读，Feign 调用 + 本地降级 + 内部 token |
+| P3 Gateway | ⬜ 未做 | — |
+| P4 trade / Sentinel | ⬜ 未做 | — |
+
+P0 踩到的坑：Nacos 3.3 默认开启鉴权且没有默认用户、`java -jar` 必须显式带 `loader.path`、首次启库耗时 13 分钟。
 
 ---
 

@@ -21,6 +21,7 @@ public class TicketMetrics {
     public static final String ORDER_SUCCESS = "chengtan_order_success_total";
     public static final String VERIFY = "chengtan_ticket_verify_total";
     public static final String OUTBOX_DEAD = "chengtan_outbox_dead_total";
+    public static final String CATALOG_FALLBACK = "chengtan_catalog_fallback_total";
 
     private final MeterRegistry registry;
 
@@ -59,6 +60,20 @@ public class TicketMetrics {
     public void outboxDead() {
         Counter.builder(OUTBOX_DEAD)
                 .description("本地消息表重试耗尽条数")
+                .register(registry)
+                .increment();
+    }
+
+    /**
+     * catalog 服务调用失败、降级到本地直查的次数。
+     * 这个值持续大于 0 就说明拆分点出了问题，比日志更容易被发现。
+     *
+     * @param reason 异常类型，如 FeignException$ServiceUnavailable
+     */
+    public void catalogFallback(String reason) {
+        Counter.builder(CATALOG_FALLBACK)
+                .description("catalog 远程调用失败降级到本地直查的次数")
+                .tag("reason", reason)
                 .register(registry)
                 .increment();
     }

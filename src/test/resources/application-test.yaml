@@ -19,6 +19,9 @@ app:
     enabled: false
   demo:
     auto-schedule: false
+  cloud:
+    # 测试不启 catalog 服务，强制走本地直查实现
+    catalog-remote: false
   security:
     id-card-salt: chengtan-test-salt
 
