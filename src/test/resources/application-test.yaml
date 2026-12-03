@@ -6,6 +6,11 @@ spring:
     listener:
       simple:
         auto-startup: false
+  cloud:
+    nacos:
+      discovery:
+        # 测试不依赖 Nacos，避免 CI 里连不上注册中心
+        enabled: false
 
 app:
   jobs:

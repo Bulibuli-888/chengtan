@@ -13,6 +13,16 @@ spring:
     name: chengtan-ticket
   profiles:
     active: ${SPRING_PROFILE:dev}
+  cloud:
+    nacos:
+      discovery:
+        # 本地默认开启注册；Nacos 没启动时 fail-fast=false，不影响应用启动
+        enabled: ${NACOS_ENABLED:true}
+        server-addr: ${NACOS_ADDR:127.0.0.1:8848}
+        # 本机有虚拟网卡/VPN，显式指定注册 IP，否则 Feign 可能调到不通的地址
+        ip: ${NACOS_IP:127.0.0.1}
+        group: DEFAULT_GROUP
+        fail-fast: false
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3306}/${MYSQL_DB:chengtan_v2}?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true
