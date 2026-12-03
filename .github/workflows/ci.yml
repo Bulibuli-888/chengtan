@@ -88,6 +88,9 @@ jobs:
       - name: 构建 catalog 服务
         run: mvn -B -f catalog-service/pom.xml -DskipTests package
 
+      - name: 构建 gateway 服务
+        run: mvn -B -f gateway-service/pom.xml -DskipTests package
+
       - name: 上传测试报告
         if: always()
         uses: actions/upload-artifact@v4

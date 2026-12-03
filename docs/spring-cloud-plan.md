@@ -10,8 +10,8 @@
 | P0 版本验证 | ✅ 完成 | Boot 3.5.14 + Cloud 2025.0.3 + Alibaba 2025.0.0.0 + Nacos 3.3.0 组合可用 |
 | P1 注册 | ✅ 完成 | 单体注册为 `chengtan-ticket`，业务代码零改动 |
 | P2 抽 catalog | ✅ 完成 | `catalog-service` 独立服务（8082）承载场馆/场次只读，Feign 调用 + 本地降级 + 内部 token |
-| P3 Gateway | ⬜ 未做 | — |
-| P4 trade / Sentinel | ⬜ 未做 | — |
+| P3 Gateway | ✅ 完成 | `gateway-service`（8090）：`/api/**` 与静态页路由到单体、入口 token 校验、`/internal/**` 404、白名单可配 |
+| P4 trade / Sentinel | ⬜ 未做 | 主动跳过：拆 trade 的收益低于风险，Sentinel 只是多一个组件 |
 
 P0 踩到的坑：Nacos 3.3 默认开启鉴权且没有默认用户、`java -jar` 必须显式带 `loader.path`、首次启库耗时 13 分钟。
 

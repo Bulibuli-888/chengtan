@@ -44,7 +44,7 @@
 |---|---|
 | 语言 / 运行时 | Java 17（本机 JDK 24 运行） |
 | 框架 | Spring Boot 3.5.14 |
-| 微服务 | Spring Cloud 2025.0.3 + Spring Cloud Alibaba 2025.0.0.0（Nacos 注册发现、OpenFeign 调用） |
+| 微服务 | Spring Cloud 2025.0.3 + Spring Cloud Alibaba 2025.0.0.0（Nacos 注册发现、OpenFeign 调用、Gateway 路由与统一鉴权） |
 | ORM | MyBatis-Plus 3.5.9 |
 | 数据库 | MySQL 8.0 |
 | 缓存 | Redis + Lettuce |
@@ -76,25 +76,36 @@ flowchart LR
 
 ### 3.1 服务拆分现状
 
-场馆与场次的**只读查询**已抽到独立服务 `chengtan-catalog`（8082），单体通过 Nacos + OpenFeign 调用；库存扣减、订单、支付、核销等写链路仍在单体，避免把本地事务拆散。
+三个进程：网关负责入口，单体承载业务，catalog 提供场馆与场次的只读查询。
 
 ```mermaid
 flowchart LR
-    B[浏览器] --> APP[chengtan-ticket :8081]
+    B[浏览器] --> GW[chengtan-gateway :8090]
+    GW -->|/api/** + 静态页| APP[chengtan-ticket :8081]
     APP -->|Feign /internal/venues| CAT[chengtan-catalog :8082]
     APP --> DB[(MySQL)]
     CAT --> DB
     APP --> R[(Redis)]
     CAT --> R
-    N[Nacos :8848] -. 注册与发现 .- APP
+    GW -. 校验 token .-> R
+    N[Nacos :8848] -. 注册与发现 .- GW
+    N -. 注册与发现 .- APP
     N -. 注册与发现 .- CAT
 ```
+
+网关只做三件事：
+
+| 职责 | 规则 |
+|---|---|
+| 路由 | `/api/**` 与静态页都转发到 `lb://chengtan-ticket`，实例由 Nacos 提供 |
+| 统一鉴权 | 白名单外（登录、场馆、场次、健康检查）的 `/api/**` 必须携带 Redis 里存在的 token，否则 401 |
+| 屏蔽内部接口 | `/internal/**` 在网关直接 404，服务间契约不暴露给浏览器 |
 
 三条边界：
 
 - **只拆读**：catalog 不提供任何写接口，改签的 `select ... for update` 仍在单体
-- **可回滚**：`CATALOG_REMOTE=false` 回到单体本地直查，不改一行代码
-- **可降级**：Feign 调用失败自动降级本地，并累加 `chengtan_catalog_fallback_total{reason}`
+- **可回滚**：`CATALOG_REMOTE=false` 回到单体本地直查；网关挂了仍可直连 8081 演示
+- **可降级**：Feign 调用失败自动降级本地，并累加 `chengtan_catalog_fallback_total{reason}`；网关访问 Redis 失败时放行，由服务内拦截器兜底
 
 ## 4. 核心链路与设计取舍
 
@@ -316,9 +327,9 @@ mvn spring-boot:run
 
 打开 `http://localhost:8081`。
 
-### 可选：启用 catalog 微服务
+### 可选：启用 catalog 与网关
 
-不启动 Nacos 也能跑——默认 `CATALOG_REMOTE=true` 时会降级到本地直查。想验证真实的服务间调用：
+不启动 Nacos 也能跑——默认 `CATALOG_REMOTE=true` 时会降级到本地直查。想验证真实的服务间调用与网关：
 
 ```bash
 # 1. 启动 Nacos 3.3 单机版（D:\nacos，控制台 http://localhost:8080）
@@ -327,7 +338,15 @@ scripts\start-catalog.bat
 
 # 3. 单体照常启动，日志里能看到 Feign 调用
 #    catalog 侧会打印 internal call GET /internal/venues/{id}
+
+# 4. 启动网关，浏览器入口改为 http://localhost:8090
+scripts\start-gateway.bat
 ```
+
+| 入口 | 地址 | 说明 |
+|---|---|---|
+| 网关（推荐） | `http://localhost:8090` | 统一鉴权 + 路由，模拟真实入口 |
+| 单体直连 | `http://localhost:8081` | 回退通道，网关出问题仍可演示 |
 
 关掉 catalog 再访问场馆详情，页面仍然正常，但 `chengtan_catalog_fallback_total` 会 +1——这就是降级路径。
 
@@ -374,11 +393,13 @@ mvn spring-boot:run
 | `app.seckill.order-timeout-seconds` | `900` | 未支付订单超时时间（秒） |
 | `app.cloud.catalog-remote` | `true` | 场馆/场次查询走 Feign 调 catalog；设为 `false` 回到单体本地直查（回滚开关） |
 | `app.cloud.internal-token` | `chengtan-internal-2026` | 集群内部接口凭证，catalog 校验 `X-Internal-Token` |
+| `app.gateway.whitelist` | 登录/场馆/场次/健康检查 | 网关免登录路径，Ant 风格 |
 
 ## 9. 目录结构
 
 ```text
-catalog-service/   独立的场馆 / 场次只读服务（8082，独立 Maven 工程，不在根 pom 模块里）
+gateway-service/   API 网关（8090，独立 Maven 工程）：路由、统一鉴权、屏蔽 /internal
+catalog-service/   独立的场馆 / 场次只读服务（8082，独立 Maven 工程）
 src/main/java/com/chengtan
 ├── cloud/         Feign 客户端、内部凭证拦截器、本地降级实现
 ├── auth/          登录、token、拦截器、角色
@@ -407,7 +428,8 @@ src/main/java/com/chengtan
 - 压测为单机短连接、客户端与服务端同机，**不代表集群能力**
 - **Redis 宕机未做降级**：缓存层挂掉会直接影响抢票与查询，目前没有"只读走 DB"的兜底
 - 多实例只在设计上支持（Outbox 锁、消费幂等），未真的起两个进程验证
-- 微服务只拆了 catalog 一个只读服务，其余仍是单体；没有网关、没有配置中心、没有链路追踪
+- 微服务只拆了 catalog 一个只读服务，其余仍是单体；没有配置中心、没有链路追踪
+- 网关只做了路由与鉴权，没有限流、熔断、灰度；网关本身是单点，挂掉后只能走 8081 直连
 - 内部接口用共享 token 隔离，不是 mTLS 或请求签名；catalog 与单体共用同一个库，未做分库
 - 前端是 Vue 2 + 原生 CSS，未做工程化构建
 

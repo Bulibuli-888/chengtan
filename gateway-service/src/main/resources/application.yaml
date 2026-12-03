@@ -1,0 +1,45 @@
+server:
+  port: ${GATEWAY_PORT:8090}
+
+spring:
+  application:
+    name: chengtan-gateway
+  cloud:
+    nacos:
+      discovery:
+        enabled: ${NACOS_ENABLED:true}
+        server-addr: ${NACOS_ADDR:127.0.0.1:8848}
+        ip: ${NACOS_IP:127.0.0.1}
+        group: DEFAULT_GROUP
+        fail-fast: false
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 3000ms
+
+app:
+  gateway:
+    # 不需要登录就能访问的接口：登录、场馆/场次浏览、健康检查
+    whitelist:
+      - /api/auth/**
+      - /api/venues/**
+      - /api/sessions/**
+      - /api/health
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  level:
+    root: info
+    com.chengtan.gateway: ${LOG_LEVEL:info}
+  pattern:
+    console: "%d{HH:mm:ss.SSS} %-5level [%thread] %logger{36} - %msg%n"
