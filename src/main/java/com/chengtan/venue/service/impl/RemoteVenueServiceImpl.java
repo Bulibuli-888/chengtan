@@ -17,6 +17,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.function.Supplier;
 
 /**
  * 远程调用实现：app.cloud.catalog-remote=true 时生效。
@@ -78,7 +79,7 @@ public class RemoteVenueServiceImpl implements VenueService {
         }
     }
 
-    private <T> T fallback(String action, Exception e, java.util.function.Supplier<T> supplier) {
+    private <T> T fallback(String action, Exception e, Supplier<T> supplier) {
         log.warn("catalog 调用失败，降级本地直查, action={}, reason={}", action, e.toString());
         metrics.catalogFallback(e.getClass().getSimpleName());
         return supplier.get();

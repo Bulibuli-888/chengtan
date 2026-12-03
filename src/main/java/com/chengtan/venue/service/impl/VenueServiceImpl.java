@@ -22,7 +22,7 @@ import java.util.List;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-@ConditionalOnProperty(name = "app.cloud.catalog-remote", havingValue = "false")
+@ConditionalOnProperty(name = "app.cloud.catalog-remote", havingValue = "false", matchIfMissing = true)
 public class VenueServiceImpl implements VenueService {
 
     private final VenueLocalReader localReader;
